@@ -71,17 +71,23 @@ or the application source tree. It exposes the core at `suncast-cli` (and
 `suncast-cli/core`) and installs the `suncast` executable.
 
 The CLI accepts a JSON file with an array of solved roof inputs
-(`SelectedRoofSunInput` shape). It uses PVGIS and reports an exact-day energy
-estimate from PVGIS hourly records for `--date`, together with a 12-month kWh
-distribution and annual total. It uses the current local date by default. Pass
-`--year YYYY` to restrict the monthly/annual PVGIS climate data to that calendar
-year; without it PVGIS uses its default multi-year reference period.
+(`SelectedRoofSunInput` shape). For today and future dates, `report` uses Open-Meteo
+hourly irradiance and reports power, daily energy and peak in roof-local time.
+The start date defaults to today on the machine running the CLI. Use `--date`
+to select a day within the provider's forecast horizon. Use `--days 1|2|3` for
+consecutive calendar days starting on that date. JSON returns a single report
+by default and an ordered array for two or three days.
+
+A past date or an explicit `--year YYYY` selects PVGIS instead. This mode uses
+historical hourly records for the selected date and includes monthly and annual
+estimates. The year option restricts the climate reference for those estimates.
+Only weather forecasts accept `--days`.
 Any legacy `createdDateTime` field in an exported JSON file is treated as
 metadata and does not affect the report date.
 
 ```bash
 npx suncast-cli report ./forecast-input.json --format table
-npx suncast-cli report ./forecast-input.json --format json
+npx suncast-cli report ./forecast-input.json --days 3 --format json
 npx suncast-cli report ./forecast-input.json --date 2023-09-23 --year 2023 --format json
 npx suncast-cli monthly ./forecast-input.json --time-zone Europe/Warsaw --format json > monthly.json
 ```

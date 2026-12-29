@@ -16,7 +16,8 @@
 - Live roof-shading preview + annual sun-access simulation.
 - Weather-forecast daily estimate (Open-Meteo), including the total kWh for all selected roof polygons.
 - Browser export of selected solved roofs as `suncast-cli` forecast-input JSON.
-- CLI PVGIS daily-average estimate for a selected month, annual total, and JSON monthly kWh distribution; optional `--year` selects a PVGIS climate-data year.
+- CLI `report` uses Open-Meteo for today and future dates in local time. It returns one day by default and supports up to three consecutive calendar days with `--days`.
+- Past dates or an explicit `--year` select historical PVGIS reports. CLI `monthly` compares monthly and annual PVGIS estimates with the local clear-sky model.
 - Address/place search (Photon).
 - Shareable project payload in URL.
 - Tutorial overlay and guided onboarding.
