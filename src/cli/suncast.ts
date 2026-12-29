@@ -6,13 +6,25 @@ import {
 } from '../core'
 import { resolveReportDateIso } from './reportDate'
 import { resolveReportYear } from './reportYear'
+import { getMonthlyComparisonReport, type MonthlyComparisonReport } from '../core/production/monthlyComparison'
 
 interface CliInput {
   roofs: SelectedRoofSunInput[]
 }
 
 function usage(): string {
-  return 'Usage: suncast report <input.json> [--date YYYY-MM-DD] [--year YYYY] [--format table|json]'
+  return 'Usage: suncast <report|monthly> <input.json> [--date YYYY-MM-DD] [--year YYYY] [--clear-sky-year YYYY] [--time-zone IANA] [--format table|json]'
+}
+
+function monthlyTable(report: MonthlyComparisonReport): string {
+  return [
+    `PVGIS reference: ${report.pvgisReference}`,
+    `Clear-sky model year: ${report.clearSkyYear} (${report.timeZone})`,
+    'Month  PVGIS kWh  Clear sky kWh',
+    ...report.months.map(({ month, pvgisKwh, clearSkyKwh }) => `${String(month).padStart(2, '0')}     ${pvgisKwh.toFixed(2).padStart(9)}  ${clearSkyKwh.toFixed(2).padStart(13)}`),
+    `Annual ${report.annual.pvgisKwh.toFixed(2)} kWh  ${report.annual.clearSkyKwh.toFixed(2)} kWh`,
+    ...report.warnings.map((warning) => `Warning: ${warning}`),
+  ].join('\n')
 }
 
 function parseInput(value: unknown): CliInput {
@@ -40,10 +52,22 @@ function toTable(report: Awaited<ReturnType<typeof getPvgisProductionReport>>): 
 
 async function main(args: string[]): Promise<void> {
   const [command, inputPath, ...options] = args
-  if (command !== 'report' || !inputPath) throw new Error(usage())
+  if ((command !== 'report' && command !== 'monthly') || !inputPath) throw new Error(usage())
   const format = options.includes('--format') ? options[options.indexOf('--format') + 1] : 'table'
   if (format !== 'table' && format !== 'json') throw new Error('--format must be table or json.')
   const input = parseInput(JSON.parse(await readFile(inputPath, 'utf8')))
+  if (command === 'monthly') {
+    const year = resolveReportYear(options)
+    const clearSkyYearOption = options.indexOf('--clear-sky-year')
+    const clearSkyYear = clearSkyYearOption < 0 ? undefined : resolveReportYear(['--year', options[clearSkyYearOption + 1]])
+    const timeZoneOption = options.indexOf('--time-zone')
+    const timeZone = timeZoneOption < 0 ? 'UTC' : options[timeZoneOption + 1]
+    if (!timeZone) throw new Error('--time-zone requires an IANA time zone.')
+    try { new Intl.DateTimeFormat('en', { timeZone }) } catch { throw new Error('--time-zone requires a valid IANA time zone.') }
+    const comparison = await getMonthlyComparisonReport({ roofs: input.roofs, year, clearSkyYear, timeZone })
+    process.stdout.write(`${format === 'json' ? JSON.stringify(comparison, null, 2) : monthlyTable(comparison)}\n`)
+    return
+  }
   const dateIso = resolveReportDateIso(options)
   const year = resolveReportYear(options)
   const report = await getPvgisProductionReport({ dateIso, year, roofs: input.roofs })

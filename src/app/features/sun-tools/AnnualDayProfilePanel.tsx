@@ -10,9 +10,10 @@ import {
   type ChartData,
   type ChartOptions,
 } from 'chart.js'
-import { useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Line } from 'react-chartjs-2'
 import { deriveAnnualDayProfile } from '../../../core'
+import { fetchPvgisFixedAnnualYield } from '../../clients/pvgisClient'
 import { extractYearInTimeZone } from './sunDateTime'
 import type { SelectedRoofSunInput } from '../../../types/presentation-contracts'
 
@@ -32,6 +33,7 @@ export function AnnualDayProfilePanel({
   computationEnabled = true,
 }: AnnualDayProfilePanelProps) {
   const selectedYear = useMemo(() => extractYearInTimeZone(datetimeIso, timeZone) ?? new Date().getFullYear(), [datetimeIso, timeZone])
+  const [pvgisAnnualKwh, setPvgisAnnualKwh] = useState<number | null>(null)
 
   const annualProfile = useMemo(() => {
     return deriveAnnualDayProfile({
@@ -108,13 +110,34 @@ export function AnnualDayProfilePanel({
     return annualProfile.points.reduce((peak, point) => (point.value > peak.value ? point : peak), annualProfile.points[0])
   }, [annualProfile])
 
-  const annualEnergyKwhEstimate = useMemo(() => {
-    if (!annualProfile || annualProfile.points.length === 0) {
-      return null
+  useEffect(() => {
+    const controller = new AbortController()
+    queueMicrotask(() => {
+      if (!controller.signal.aborted) setPvgisAnnualKwh(null)
+    })
+    if (!computationEnabled || selectedRoofs.length === 0 || selectedRoofs.some((roof) =>
+      !Number.isFinite(roof.kwp) || roof.kwp <= 0 ||
+      !Number.isFinite(roof.latDeg) || !Number.isFinite(roof.lonDeg) ||
+      !Number.isFinite(roof.roofPitchDeg) || !Number.isFinite(roof.roofAzimuthDeg))) {
+      return () => controller.abort()
     }
-    const stepHours = annualProfile.meta.stepMinutes / 60
-    return annualProfile.points.reduce((sum, point) => sum + point.value * stepHours, 0)
-  }, [annualProfile])
+
+    Promise.all(selectedRoofs.map((roof) => fetchPvgisFixedAnnualYield({
+      latDeg: roof.latDeg,
+      lonDeg: roof.lonDeg,
+      kwp: roof.kwp,
+      roofPitchDeg: roof.roofPitchDeg,
+      roofAzimuthDeg: roof.roofAzimuthDeg,
+      signal: controller.signal,
+    }))).then((results) => {
+      if (!controller.signal.aborted && results.every((result) => result.annualYieldKwh !== null)) {
+        setPvgisAnnualKwh(results.reduce((sum, result) => sum + result.annualYieldKwh!, 0))
+      }
+    }).catch(() => {
+      if (!controller.signal.aborted) setPvgisAnnualKwh(null)
+    })
+    return () => controller.abort()
+  }, [computationEnabled, selectedRoofs])
 
   return (
     <section className="panel-section">
@@ -130,9 +153,9 @@ export function AnnualDayProfilePanel({
             Sampling: 1 day every {annualProfile.meta.sampleWindowDays} days, weighted to cover all {annualProfile.meta.dayCount}{' '}
             days ({annualProfile.meta.sampledDayCount} sampled days).
           </p>
-          {annualEnergyKwhEstimate !== null && (
+          {pvgisAnnualKwh !== null && (
             <p data-testid="sun-annual-total">
-              Overall PV: {annualEnergyKwhEstimate.toFixed(1)} kWh
+              Overall PV GIS: {pvgisAnnualKwh.toFixed(1)} kWh
             </p>
           )}
         </>

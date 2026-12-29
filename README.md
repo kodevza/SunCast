@@ -83,7 +83,17 @@ metadata and does not affect the report date.
 npx suncast-cli report ./forecast-input.json --format table
 npx suncast-cli report ./forecast-input.json --format json
 npx suncast-cli report ./forecast-input.json --date 2023-09-23 --year 2023 --format json
+npx suncast-cli monthly ./forecast-input.json --time-zone Europe/Warsaw --format json > monthly.json
 ```
+
+`suncast monthly` exports 12 paired monthly kWh values and annual sums for PVGIS
+and the local clear-sky model. PVGIS uses its default multi-year climate reference
+unless `--year YYYY` is given. Clear sky uses 2025 as a reference calendar year
+unless `--clear-sky-year YYYY` is given; `--year` also selects that clear-sky
+year when `--clear-sky-year` is absent. The default time zone is UTC; use
+`--time-zone Europe/Warsaw` for roofs in Poland. Clear sky assumes cloud-free
+conditions and does not apply PVGIS system losses, so the columns are different
+scenarios rather than directly comparable production forecasts.
 
 In the web app, select solved roof polygons, then choose **Export CLI JSON** in
 the **Day Estimated (Weather Forecast, UTC)** panel.

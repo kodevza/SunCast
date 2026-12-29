@@ -12,6 +12,7 @@
 - Visible attribution control (OSM fixed wording; Esri + dynamic provider metadata).
 - Draw workflow hints and keyboard shortcuts (`Backspace`/`Ctrl|Cmd+Z` undo, `Enter` finish).
 - Sun projection and daily/annual production charts.
+- The annual profile's Overall PV GIS kWh total uses the sum of PVGIS annual roof estimates and appears only when every selected roof has an estimate.
 - Live roof-shading preview + annual sun-access simulation.
 - Weather-forecast daily estimate (Open-Meteo), including the total kWh for all selected roof polygons.
 - Browser export of selected solved roofs as `suncast-cli` forecast-input JSON.
